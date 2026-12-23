@@ -77,12 +77,24 @@ class CliChat(Chat):
         The following context may be useful in answering their question:
         <context>
         {added_resources}
-        </context>
+        </context>"""
+
+        if self.claude_service.is_qwen_coder:
+            # Ollama's Qwen template needs the XML wrapper to recognize tool calls.
+            prompt += (
+                "\n\n        Answer the question directly and concisely. "
+                "If the document is already in the context, use it. "
+                "Ignore any leading @ in a document ID. "
+                "If and only if you need a tool, output an XML tool_call "
+                "element containing JSON."
+            )
+        else:
+            prompt += """
 
         Note the user's query might contain references to documents like "@report.docx". The "@" is only
         included as a way of mentioning the doc. The actual name of the document would be "report.docx".
         If the document content is included in this prompt, you don't need to use an additional tool to read the document.
-        Answer the user's question directly and concisely. Start with the exact information they need. 
+        Answer the user's question directly and concisely. Start with the exact information they need.
         Don't refer to or mention the provided context in any way - just use it to inform your answer.
         """
 

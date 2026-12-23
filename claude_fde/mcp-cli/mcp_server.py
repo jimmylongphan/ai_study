@@ -1,5 +1,6 @@
 from pydantic import Field
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.prompts import base
 
 mcp = FastMCP("DocumentMCP", log_level="ERROR")
 
@@ -73,6 +74,7 @@ def format_document(
     doc_id: str = Field(description="Id of the document to format"),
 ) -> list[base.Message]:
     prompt = f"""
+    First, use the read_doc_contents tool to retrieve the document.
     Your goal is to reformat a document to be written with markdown syntax.
 
     The id of the document you need to reformat is:
@@ -95,6 +97,7 @@ def summarize_document(
     doc_id: str = Field(description="Id of the document to summarize"),
 ) -> list[base.Message]:
     prompt = f"""
+    First, use the read_doc_contents tool to retrieve the document.
     Your goal is to summarize a document.
 
     The id of the document you need to summarize is:

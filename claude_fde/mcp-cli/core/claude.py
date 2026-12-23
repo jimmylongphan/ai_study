@@ -6,6 +6,7 @@ class Claude:
     def __init__(self, model: str):
         self.client = Anthropic()
         self.model = model
+        self.is_qwen_coder = model.partition(":")[0] == "qwen2.5-coder"
 
     def add_user_message(self, messages: list, message):
         user_message = {
@@ -34,12 +35,15 @@ class Claude:
         self,
         messages,
         system=None,
-        temperature=1.0,
+        temperature=None,
         stop_sequences=[],
         tools=None,
         thinking=False,
         thinking_budget=1024,
     ) -> Message:
+        if temperature is None:
+            temperature = 0.0 if tools and self.is_qwen_coder else 1.0
+
         params = {
             "model": self.model,
             "max_tokens": 8000,

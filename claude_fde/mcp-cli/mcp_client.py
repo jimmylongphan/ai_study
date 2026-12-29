@@ -1,9 +1,11 @@
 import sys
 import asyncio
+import json
 from typing import Optional, Any
 from contextlib import AsyncExitStack
 from mcp import ClientSession, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
+from pydantic import AnyUrl
 
 
 class MCPClient:
@@ -54,15 +56,29 @@ class MCPClient:
 
     async def list_prompts(self) -> list[types.Prompt]:
         # TODO: Return a list of prompts defined by the MCP server
-        return []
+        result = await self.session().list_prompts()
+        return result.prompts
 
     async def get_prompt(self, prompt_name, args: dict[str, str]):
         # TODO: Get a particular prompt defined by the MCP server
-        return []
+        result = await self.session().get_prompt(prompt_name, args)
+        return result.messages
 
     async def read_resource(self, uri: str) -> Any:
-        # TODO: Read a resource, parse the contents and return it
-        return []
+        result = await self.session().read_resource(AnyUrl(uri))
+        if not result.contents:
+            raise ValueError(f"No content returned for {uri}")
+
+        resource = result.contents[0]
+
+        if isinstance(resource, types.TextResourceContents):
+            mime_type = (resource.mimeType or "").partition(";")[0].strip().lower()
+            if mime_type == "application/json":
+                return json.loads(resource.text)
+
+            return resource.text
+
+        return resource
 
     async def cleanup(self):
         await self._exit_stack.aclose()
@@ -88,6 +104,9 @@ async def main():
 
         result = await _client.call_tool( "read_doc_contents", {"doc_id": "report.pdf"})
         print(result)
+
+        print(await _client.read_resource("docs://documents"))
+        print(await _client.read_resource("docs://documents/report.pdf"))
 
 if __name__ == "__main__":
     if sys.platform == "win32":

@@ -39,7 +39,7 @@ def edit_document(
     doc_id: str = Field(description="Document id ot retrieve"),
     old_str: str = Field(description="text to replace. exact match"),
     new_str: str = Field(description="contents of new string"),
-):
+) -> str:
     if doc_id not in docs:
         raise ValueError(f"Doc with id {doc_id} not found")
 
@@ -47,6 +47,7 @@ def edit_document(
         raise ValueError("Target text is empty or not found")
 
     docs[doc_id] = docs[doc_id].replace(old_str, new_str)
+    return docs[doc_id]
 
 
 
@@ -82,7 +83,7 @@ def format_document(
     {doc_id}
     </document_id>
 
-    Add in headers, bullet points, tables, etc as necessary. Feel free to add in extra text, but don't change the meaning of the report.
+    Add a descriptive Markdown heading and preserve the original text. Do not invent details.
     Use the 'edit_document' tool to edit the document. After the document has been edited, respond with the final version of the doc. Don't explain your changes.
     """
 

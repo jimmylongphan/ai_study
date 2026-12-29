@@ -1,4 +1,5 @@
 from typing import List, Optional
+from mcp.shared.exceptions import McpError
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import Completer, Completion
 from prompt_toolkit.key_binding import KeyBindings
@@ -206,5 +207,7 @@ class CliApp:
                 response = await self.agent.run(user_input)
                 print(f"\nResponse:\n{response}")
 
+            except (ValueError, McpError) as exc:
+                print(exc)
             except KeyboardInterrupt:
                 break

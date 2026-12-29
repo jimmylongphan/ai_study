@@ -7,6 +7,12 @@ from core.claude import Claude
 from mcp_client import MCPClient
 
 
+# Ollama's Qwen template needs the XML wrapper to recognize tool calls.
+QWEN_TOOL_INSTRUCTION = (
+    "If and only if you need a tool, output an XML tool_call element containing JSON."
+)
+
+
 class CliChat(Chat):
     def __init__(
         self,
@@ -34,12 +40,18 @@ class CliChat(Chat):
 
     async def _extract_resources(self, query: str) -> str:
         mentions = [word[1:] for word in query.split() if word.startswith("@")]
+        if not mentions:
+            return ""
 
         doc_ids = await self.list_docs_ids()
+        requested_ids = {
+            name if name in doc_ids else name.rstrip(".,?!:;")
+            for name in mentions
+        }
         mentioned_docs: list[Tuple[str, str]] = []
 
         for doc_id in doc_ids:
-            if doc_id in mentions:
+            if doc_id in requested_ids:
                 content = await self.get_doc_content(doc_id)
                 mentioned_docs.append((doc_id, content))
 
@@ -53,13 +65,22 @@ class CliChat(Chat):
             return False
 
         words = query.split()
-        command = words[0].replace("/", "")
+        command = words[0][1:]
+        if not command or len(words) != 2:
+            raise ValueError(f"Usage: /{command or '<command>'} <document_id>")
 
-        messages = await self.doc_client.get_prompt(
-            command, {"doc_id": words[1]}
-        )
+        messages = await self.get_prompt(command, words[1])
+        params = convert_prompt_messages_to_message_params(messages)
+        if not params:
+            raise ValueError(f"No prompt messages returned for /{command}")
 
-        self.messages += convert_prompt_messages_to_message_params(messages)
+        last = params[-1]
+        if self.claude_service.is_qwen_coder and last["role"] == "user":
+            content = last["content"]
+            if isinstance(content, str):
+                last["content"] = f"{content.rstrip()}\n\n{QWEN_TOOL_INSTRUCTION}"
+
+        self.messages.extend(params)
         return True
 
     async def _process_query(self, query: str):
@@ -80,13 +101,11 @@ class CliChat(Chat):
         </context>"""
 
         if self.claude_service.is_qwen_coder:
-            # Ollama's Qwen template needs the XML wrapper to recognize tool calls.
             prompt += (
                 "\n\n        Answer the question directly and concisely. "
                 "If the document is already in the context, use it. "
                 "Ignore any leading @ in a document ID. "
-                "If and only if you need a tool, output an XML tool_call "
-                "element containing JSON."
+                f"{QWEN_TOOL_INSTRUCTION}"
             )
         else:
             prompt += """
